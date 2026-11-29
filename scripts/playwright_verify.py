@@ -5,6 +5,7 @@ runs on the host and in CI; screenshots are optional via --output-dir.
 """
 
 import argparse
+import io
 import json
 import os
 import socket
@@ -14,9 +15,10 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import wave
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Browser, expect, sync_playwright
 
 
 def verify(origin: str, output_dir: Path | None) -> None:
@@ -100,7 +102,7 @@ def verify(origin: str, output_dir: Path | None) -> None:
             expect(page.get_by_role("button", name="Settings", exact=True)).to_be_focused()
             page.reload()
             expect(page.locator("[data-app-name]")).to_have_text("<script>alert('unsafe')</script>")
-            assert page.locator("script:not([src])").count() == 0
+            assert page.locator('script:not([src]):not([type="application/json"])').count() == 0
             page.get_by_role("button", name="Settings", exact=True).click()
             expect(page.get_by_label("App Name")).to_be_enabled()
             page.get_by_label("App Name").fill("Performance Lab")
@@ -221,12 +223,93 @@ def verify(origin: str, output_dir: Path | None) -> None:
             expect(page.locator('main')).to_have_text('Minimal application')
             assert not errors, errors
             page.close()
+            verify_localization_and_speech(browser, origin)
             print(
                 "Playwright passed: desktop/mobile, settings, focus, theme, "
-                "jobs, history, safe text."
+                "jobs, history, safe text, viewer locale, speech lifecycle."
             )
         finally:
             browser.close()
+
+
+def verify_localization_and_speech(browser: Browser, origin: str) -> None:
+    """Exercise regional formatting, right-to-left controls, and speech events."""
+    mobile = browser.new_page(viewport={"width": 320, "height": 700}, locale="ar-EG")
+    mobile.goto(origin)
+    expect(mobile.locator("html")).to_have_attribute("dir", "rtl")
+    mobile.get_by_role("button", name="Menu", exact=True).click()
+    expect(mobile.get_by_role("link", name="نظرة عامة")).to_be_visible()
+    assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    settings = mobile.get_by_role("button", name="الإعدادات", exact=True)
+    settings.focus()
+    mobile.keyboard.press("Enter")
+    expect(mobile.get_by_role("dialog", name="System settings")).to_be_visible()
+    mobile.keyboard.press("Escape")
+    expect(settings).to_be_focused()
+    assert mobile.evaluate(
+        "PWAF.formatNumber(1234) === new Intl.NumberFormat('ar-EG').format(1234)"
+    )
+    mobile.close()
+
+    page = browser.new_page(locale="fr-CA")
+    page.add_init_script("""(() => {
+        const voices = [{lang: 'fr-FR', voiceURI: 'france', default: true},
+                        {lang: 'fr-CA', voiceURI: 'canada'}];
+        window.SpeechSynthesisUtterance = class extends EventTarget {
+            constructor(text) { super(); this.text = text; }
+        };
+        Object.defineProperty(window, 'speechSynthesis', {value: {
+            getVoices: () => voices,
+            speak: utterance => { window.utterance = utterance; },
+            cancel: () => { window.utterance.dispatchEvent(new Event('error')); },
+        }});
+        window.Audio = class extends window.Audio {
+            constructor() { super(); window.player = this; }
+        };
+    })()""")
+    wav = io.BytesIO()
+    with wave.open(wav, "wb") as audio:
+        audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+        audio.writeframes(bytes(1600))
+    page.route("**/announcement.wav", lambda route: route.fulfill(
+        body=wav.getvalue(), content_type="audio/wav"
+    ))
+    response = page.goto(origin)
+    assert response is not None and response.headers["content-language"] == "fr"
+    expect(page.get_by_role("link", name="Vue d’ensemble")).to_be_visible()
+    assert page.evaluate("""() => {
+        const date = Date.UTC(2026, 0, 2);
+        return PWAF.formatDate(date, {timeZone: 'UTC', month: 'long'});
+    }""") == "janvier"
+    assert page.evaluate("""async () => {
+        const {speech, tr} = PWAF;
+        if (!speech.available || speech.voices().length !== 2) throw Error('Missing mock voices');
+        const first = speech.speak(tr('Hello {name}', {name: 'Camille'}));
+        const stale = window.utterance;
+        if (stale.text !== 'Bonjour Camille' || stale.voice.voiceURI !== 'canada') {
+            throw Error(`Unexpected utterance: ${stale.text} / ${stale.lang}` +
+                        ` / ${stale.voice?.voiceURI}`);
+        }
+        const second = speech.speak('Bonjour', {language: 'fr-FR'});
+        if (window.utterance.voice.voiceURI !== 'france') throw Error('Unexpected voice');
+        stale.dispatchEvent(new Event('end'));
+        window.utterance.dispatchEvent(new Event('end'));
+        return [await first, await second];
+    }""") == [False, True]
+    page.evaluate("""() => {
+        const button = document.createElement('button');
+        button.textContent = 'Play test audio';
+        button.addEventListener('click', () => {
+            window.playback = PWAF.speech.playAudio('/announcement.wav', {volume: 0.5});
+        });
+        document.querySelector('main').prepend(button);
+    }""")
+    page.get_by_role("button", name="Play test audio").click()
+    assert page.evaluate("window.playback")
+    assert page.evaluate("player.paused && !player.hasAttribute('src') && player.volume === 0.5")
+    assert page.evaluate("""() => PWAF.speech.playAudio('/missing.wav')
+        .then(() => false, error => error.message === 'Speech playback failed.')""")
+    page.close()
 
 
 def main() -> None:
@@ -257,10 +340,18 @@ import uvicorn
 from app.app import create_app
 from app.example import example_options
 from pwaf_foundation.config import RuntimeConfig
+from pwaf_foundation.localization import Localization, MessageCatalog
 config = RuntimeConfig.from_env()
 options = example_options()
-options['ui'] = replace(options['ui'], graph_enabled=True,
-                        graph_ranges=((1/60, '1min'), *options['ui'].graph_ranges))
+options['ui'] = replace(
+    options['ui'], graph_enabled=True, speech_enabled=True,
+    graph_ranges=((1/60, '1min'), *options['ui'].graph_ranges),
+    localization=Localization({
+        'ar': MessageCatalog({'Overview': 'نظرة عامة', 'Settings': 'الإعدادات',
+                              'Loading settings…': 'جارٍ التحميل…'}, direction='rtl'),
+        'fr': MessageCatalog({'Overview': 'Vue d’ensemble', 'Hello {name}': 'Bonjour {name}'}),
+    }),
+)
 uvicorn.run(create_app(config, **options), host=config.host, port=config.port,
             log_level=config.log_level.lower(), proxy_headers=False)
 """],

@@ -82,7 +82,7 @@ button:hover:not(:disabled),.button:hover{
 .sidebar{
   padding:30px 20px 24px;
   background:var(--surface);
-  border-right:1px solid var(--line);
+  border-inline-end:1px solid var(--line);
   display:flex;
   flex-direction:column
 }
@@ -143,7 +143,7 @@ nav a[aria-current=page]{
   height:7px;
   background:#40a881;
   border-radius:50%;
-  margin-right:5px
+  margin-inline-end:5px
 }
 .topbar{
   height:82px;
@@ -256,7 +256,7 @@ dd{
 }
 .resources a{
   display:inline-block;
-  margin-right:25px
+  margin-inline-end:25px
 }
 footer{
   padding:20px 40px;
@@ -268,7 +268,7 @@ footer{
 .skip-link{
   position:fixed;
   top:-100px;
-  left:12px;
+  inset-inline-start:12px;
   z-index:20;
   background:var(--surface);
   padding:12px
@@ -320,14 +320,14 @@ dialog::backdrop{
 }
 [role=tablist]{
   padding:20px 12px;
-  border-right:1px solid var(--line);
+  border-inline-end:1px solid var(--line);
   overflow:auto;
   background:var(--bg)
 }
 [role=tab]{
   display:block;
   width:100%;
-  text-align:left;
+  text-align:start;
   justify-content:start;
   background:transparent;
   color:var(--muted);
@@ -403,7 +403,7 @@ input:invalid:not(:placeholder-shown){
 table{
   width:100%;
   border-collapse:collapse;
-  text-align:left;
+  text-align:start;
   font-size:13px
 }
 th{
@@ -473,7 +473,7 @@ td{
     grid-template-columns:1fr auto;
     gap:12px;
     padding:16px;
-    border-right:0;
+    border-inline-end:0;
     border-bottom:1px solid var(--line)
   }
   .brand{
@@ -572,9 +572,9 @@ body:has(dialog[open]){overflow:hidden}
 .graph-dialog::backdrop{background:#091323c9;backdrop-filter:blur(6px)}
 .graph-shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
 .graph-workspace{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0}
-.graph-controls{overflow:auto;padding:20px;border-right:1px solid var(--line);background:var(--nav)}
+.graph-controls{overflow:auto;padding:20px;border-inline-end:1px solid var(--line);background:var(--nav)}
 .graph-controls h3{font-size:15px;margin:0 0 12px}
-.graph-controls h3 small{float:right;color:var(--muted);font-weight:400}
+.graph-controls h3 small{float:inline-end;color:var(--muted);font-weight:400}
 .graph-ranges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:24px}
 .graph-ranges button{padding:8px 2px;font-size:11px;min-height:44px}
 .graph-ranges [aria-pressed=true]{background:var(--accent);color:var(--surface)}
@@ -586,13 +586,13 @@ body:has(dialog[open]){overflow:hidden}
 .graph-stage header p,.graph-empty{color:#a7b3bd}
 .graph-plot{margin:20px 0;padding:16px;border:1px solid #36434d;border-radius:12px}
 .graph-plot h4{margin:0 0 10px;overflow-wrap:anywhere}
-.graph-plot svg{width:100%;height:auto;display:block}
+.graph-plot svg{width:100%;height:auto;display:block;direction:ltr}
 .graph-plot p{font-size:13px;color:#a7b3bd}
 .graph-empty{padding:50px 0;text-align:center}
 @media(max-width:700px){
   .graph-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px)}
   .graph-workspace{grid-template-columns:1fr;overflow:auto;display:block}
-  .graph-controls{overflow:visible;padding:16px;border-right:0}
+  .graph-controls{overflow:visible;padding:16px;border-inline-end:0}
   .graph-ranges{grid-template-columns:repeat(4,1fr);margin-bottom:16px}
   .graph-stage{overflow:visible;padding:16px;min-height:260px}
   .graph-stage svg{min-height:150px}

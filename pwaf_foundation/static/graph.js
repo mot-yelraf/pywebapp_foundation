@@ -7,6 +7,7 @@
 (() => {
   const dialog = document.getElementById('graph-dialog');
   if (!dialog) return;
+  const {tr, formatNumber, formatDate} = PWAF;
   const metrics = document.getElementById('graph-metrics');
   const plots = document.getElementById('graph-plots');
   const status = document.getElementById('graph-status');
@@ -33,12 +34,15 @@
     // Build off-DOM so measuring a partially rebuilt plot cannot collapse the scroller.
     const replacement = document.createDocumentFragment();
     const plotWidth = Math.max(280, Math.min(900, plots.clientWidth - 34));
-    document.getElementById('graph-count').textContent = `${selected.size} of 4`;
-    document.getElementById('graph-range-title').textContent = hours < 1 ? `Last ${Math.round(hours * 60)} ${Math.round(hours * 60) === 1 ? 'minute' : 'minutes'}` : `Last ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+    document.getElementById('graph-count').textContent = tr('{count} of 4', {count: formatNumber(selected.size)});
+    const minutes = Math.round(hours * 60);
+    document.getElementById('graph-range-title').textContent = hours < 1
+      ? tr(minutes === 1 ? 'Last {count} minute' : 'Last {count} minutes', {count: formatNumber(minutes)})
+      : tr(hours === 1 ? 'Last {count} hour' : 'Last {count} hours', {count: formatNumber(hours)});
     const end = Date.now(), start = end - hours * 3600000;
     const chosen = series.filter(item => selected.has(item.id));
     if (!chosen.length) {
-      node('p', series.length ? 'Select a metric to graph it.' : 'No graph data available yet.', replacement)
+      node('p', tr(series.length ? 'Select a metric to graph it.' : 'No graph data available yet.'), replacement)
         .className = 'graph-empty';
     }
     chosen.forEach((item, index) => {
@@ -47,21 +51,24 @@
       node('h4', item.label + (item.unit ? ` (${item.unit})` : ''), section);
       const points = item.points.filter(point => point.x >= start && point.x <= end);
       const valid = points.filter(point => point.y !== null);
-      if (!valid.length) {node('p', 'No observations in this time range.', section); return;}
+      if (!valid.length) {node('p', tr('No observations in this time range.'), section); return;}
       const values = valid.map(point => point.y);
       const low = Math.min(...values), high = Math.max(...values);
       const padding = high === low ? Math.max(Math.abs(low) * .05, 1) : (high - low) * .1;
       const min = low - padding, max = high + padding;
       const width = plotWidth;
       const svg = svgNode('svg', {viewBox: `0 0 ${width} 220`, role: 'img',
-        'aria-label': `${item.label}: ${valid.length} observations; minimum ${low}, maximum ${high} ${item.unit}.`}, section);
+        'aria-label': tr('{label}: {count} observations; minimum {min}, maximum {max} {unit}.', {
+          label: item.label, count: formatNumber(valid.length), min: formatNumber(low),
+          max: formatNumber(high), unit: item.unit,
+        })}, section);
       const x = time => 65 + (time - start) / (end - start) * (width - 80);
       const y = value => 180 - (value - min) / (max - min) * 160;
       for (let line = 0; line < 3; line++) {
         const value = min + (max - min) * line / 2;
         svgNode('line', {x1: 65, x2: width - 15, y1: y(value), y2: y(value), stroke: '#36434d'}, svg);
         svgNode('text', {x: 58, y: y(value) + 4, fill: '#a7b3bd', 'text-anchor': 'end',
-          'font-size': 12}, svg).textContent = Number(value.toPrecision(4)).toString();
+          'font-size': 12}, svg).textContent = formatNumber(value, {maximumSignificantDigits: 4});
       }
       let path = '', move = true;
       for (const point of points) {
@@ -74,8 +81,11 @@
         fill: colors[index]}, svg);
       for (const time of [start, end]) svgNode('text', {x: x(time), y: 210,
         fill: '#a7b3bd', 'text-anchor': time === start ? 'start' : 'end', 'font-size': 12}, svg)
-        .textContent = width < 550 ? new Date(time).toLocaleTimeString() : new Date(time).toLocaleString();
-      node('p', `${valid.length} observations · Min ${low} · Max ${high} · Latest ${valid.at(-1).y} ${item.unit}`, section);
+        .textContent = formatDate(time, width < 550 ? {timeStyle: 'medium'} : undefined);
+      node('p', tr('{count} observations · Min {min} · Max {max} · Latest {latest} {unit}', {
+        count: formatNumber(valid.length), min: formatNumber(low), max: formatNumber(high),
+        latest: formatNumber(valid.at(-1).y), unit: item.unit,
+      }), section);
     });
     plots.replaceChildren(replacement);
     for (const [element, left, top] of scrollPositions) {
@@ -119,15 +129,15 @@
       node('span', item.label, label);
       checkbox.addEventListener('change', () => {
         if (checkbox.checked && selected.size >= 4) {
-          checkbox.checked = false; status.textContent = 'Select at most four metrics.'; return;
+          checkbox.checked = false; status.textContent = tr('Select at most four metrics.'); return;
         }
         if (checkbox.checked) selected.add(item.id); else selected.delete(item.id);
-        status.textContent = 'Select up to four metrics.';
+        status.textContent = tr('Select up to four metrics.');
         render();
       });
     }
     }
-    status.textContent = series.length ? 'Select up to four metrics.' : 'No metrics available.';
+    status.textContent = series.length ? tr('Select up to four metrics.') : tr('No metrics available.');
     render();
   }
   /** Open the modal chart dialog and redraw the current series. */

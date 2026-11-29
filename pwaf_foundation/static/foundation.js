@@ -1,5 +1,22 @@
 /* Shared API and independently saved settings panes. */
 window.PWAF = (() => {
+  const locale = JSON.parse(document.getElementById('pwaf-locale')?.textContent || '{}');
+  let region;
+  try {
+    if (locale.region) [region] = Intl.getCanonicalLocales(locale.region);
+  } catch {
+    // An unsupported formatting tag leaves formatting to the browser.
+  }
+  function tr(message, values = {}) {
+    const messages = locale.messages || {};
+    const text = Object.hasOwn(messages, message) ? messages[message] : message;
+    return text.replace(/\{([a-zA-Z0-9_]+)\}/g, (placeholder, key) =>
+      Object.hasOwn(values, key) ? String(values[key]) : placeholder);
+  }
+  const formatNumber = (value, options) => new Intl.NumberFormat(region, options).format(value);
+  const formatDate = (value, options) => new Intl.DateTimeFormat(region,
+    options ?? {year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', second: 'numeric'}).format(value);
   let csrf;
   async function api(path, options = {}) {
     const method = options.method || 'GET';
@@ -7,7 +24,7 @@ window.PWAF = (() => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
       if (!csrf) {
         const response = await fetch('/api/csrf');
-        if (!response.ok) throw new Error('Cannot connect to the application.');
+        if (!response.ok) throw new Error(tr('Cannot connect to the application.'));
         csrf = (await response.json()).csrf_token;
       }
       headers['X-CSRF-Token'] = csrf;
@@ -17,7 +34,7 @@ window.PWAF = (() => {
     const body = await response.json();
     if (!response.ok) {
       if (body.error?.code === 'csrf_failed') csrf = null;
-      const error = new Error(body.error?.message || 'The request failed.');
+      const error = new Error(tr(body.error?.message || 'The request failed.'));
       error.status = response.status;
       throw error;
     }
@@ -27,7 +44,8 @@ window.PWAF = (() => {
     element.textContent = message;
     element.classList.toggle('error', error);
   }
-  return {api, status};
+  return {api, status, tr, formatNumber, formatDate,
+    locale: Object.freeze({language: locale.language || document.documentElement.lang || 'en', region})};
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -71,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     forms.forEach(form => {form.reset(); PWAF.status(form.querySelector('.form-status'), '');
       [...form.elements].forEach(input => input.disabled = true);});
     selectTab(tabs[0]);
-    PWAF.status(loadStatus, 'Loading settings…');
+    PWAF.status(loadStatus, PWAF.tr('Loading settings…'));
     dialog.showModal();
     try {
       const settings = await PWAF.api('/api/settings');
@@ -104,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
       changes[input.name] = input.type === 'number' ? Number(input.value) : input.value;
     }
     const feedback = form.querySelector('.form-status');
-    PWAF.status(feedback, 'Saving…');
+    PWAF.status(feedback, PWAF.tr('Saving…'));
     saving = true;
     document.querySelector('#close-settings').disabled = true;
     forms.forEach(item => [...item.elements].forEach(input => input.disabled = true));
@@ -114,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       if ('theme' in changes) savedTheme = settings.theme;
       document.querySelectorAll('[data-app-name]').forEach(item => item.textContent = settings.app_name);
-      PWAF.status(feedback, 'Saved.');
+      PWAF.status(feedback, PWAF.tr('Saved.'));
       document.dispatchEvent(new CustomEvent('settings-saved', {detail: settings}));
     } catch (error) {PWAF.status(feedback, error.message, true);}
     finally {

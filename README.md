@@ -330,6 +330,9 @@ See [icon assets and regeneration](docs/icons.md).
 The shared toolbar includes a Settings gear. App developers can opt into the
 [Graphum graph window](docs/graphs.md) with `UIConfig(graph_enabled=True)` and
 supply their application-specific metrics and data.
+[Localization and speech](docs/localization-and-speech.md) covers per-viewer
+language and regional formatting, application translation catalogs, and optional
+spoken output through browser voices or application-provided audio.
 
 ## Reusable application controls
 

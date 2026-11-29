@@ -1,5 +1,6 @@
 /* Ephemeral job controls and durable result history; untrusted output uses textContent. */
 document.addEventListener('DOMContentLoaded', () => {
+  const {formatDate, formatNumber} = PWAF;
   const $ = selector => document.querySelector(selector);
   let activeJob = sessionStorage.getItem('pwaf-job');
   let offset = 0;
@@ -13,11 +14,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await PWAF.api(`/api/results?offset=${offset}&limit=${limit}`);
       if (sequence !== historySequence) return;
-      $('#saved-count').textContent = data.total;
+      $('#saved-count').textContent = formatNumber(data.total);
       const rows = data.items.map(item => {
         const row = document.createElement('tr');
-        const values = [new Date(item.recorded_at).toLocaleString(), item.iterations.toLocaleString(),
-          `${item.elapsed_ms.toLocaleString()} ms`, item.checksum.slice(0, 12)];
+        const values = [formatDate(new Date(item.recorded_at)), formatNumber(item.iterations),
+          `${formatNumber(item.elapsed_ms)} ms`, item.checksum.slice(0, 12)];
         values.forEach((value, index) => {
           const cell = document.createElement('td'); cell.textContent = value;
           if (index === 3) {cell.className = 'checksum'; cell.title = item.checksum;}
@@ -27,12 +28,12 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       $('#history-rows').replaceChildren(...rows);
       if (offset === 0 && data.items.length) {
-        $('#latest-duration').textContent = `${data.items[0].elapsed_ms.toLocaleString()} ms`;
-        $('#latest-iterations').textContent = data.items[0].iterations.toLocaleString();
+        $('#latest-duration').textContent = `${formatNumber(data.items[0].elapsed_ms)} ms`;
+        $('#latest-iterations').textContent = formatNumber(data.items[0].iterations);
       }
       $('#previous-page').disabled = offset === 0;
       $('#next-page').disabled = offset + limit >= data.total;
-      $('#page-label').textContent = `Page ${Math.floor(offset / limit) + 1}`;
+      $('#page-label').textContent = `Page ${formatNumber(Math.floor(offset / limit) + 1)}`;
       PWAF.status($('#history-status'), data.total ? '' : 'No saved results yet. Run your first benchmark.');
     } catch (error) {if (sequence === historySequence) PWAF.status($('#history-status'), error.message, true);}
   }
