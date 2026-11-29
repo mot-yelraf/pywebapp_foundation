@@ -408,6 +408,12 @@ See `docs/deployment.md` for validation details and exact precedence.
 
 ## Web UI and Extension Examples
 
+- Use `UIConfig.localization` to register app-owned message catalogs and locale
+  policy. Keep display formatting separate from API and stored values. Enable
+  `UIConfig.speech_enabled` when the app needs spoken UI or announcements. Apps
+  own the spoken content and any host-side synthesis providers. See
+  [localization and speech](docs/localization-and-speech.md).
+
 - Graphum is an optional development component, disabled by default through
   `UIConfig.graph_enabled`. Applications own metric definitions, selection policy,
   and data sources; do not add application-specific metrics to the foundation.

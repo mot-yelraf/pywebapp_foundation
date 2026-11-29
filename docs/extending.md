@@ -54,6 +54,8 @@ Create the directories before registering them. Navigation paths must be local.
 schemas. Template overrides are searched before foundation defaults. Replace
 `base.html` to replace the entire layout, or extend its `title`, `head`, `content`,
 and `scripts` blocks. A replacement base owns its browser scripts and accessibility.
+See [localization and speech](localization-and-speech.md) for the shared message
+catalogs, viewer locale, regional formatting, and optional speech output.
 
 Assets have named routes `foundation_static` and, when registered, `app_static`.
 Use `url_for('app_static', path='report.js')`; do not edit foundation assets to add

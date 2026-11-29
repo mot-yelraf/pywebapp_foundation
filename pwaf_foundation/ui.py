@@ -6,11 +6,13 @@ Jinja template. Static assets use separate named mounts to avoid collisions.
 
 import asyncio
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
+
+from pwaf_foundation.localization import Localization
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,8 @@ class UIConfig:
         (72, "3 days"), (168, "7 days"), (336, "14 days"), (696, "29 days"),
     )
     graph_default_hours: float = 24
+    localization: Localization = field(default_factory=Localization)
+    speech_enabled: bool = False
 
     def __post_init__(self) -> None:
         if not self.graph_ranges or any(
@@ -68,12 +72,17 @@ class UIConfig:
 async def render_page(request: Request, name: str, **context) -> HTMLResponse:
     """Render an application page with the shared UI and current settings context."""
     settings = await asyncio.to_thread(request.app.state.settings.snapshot)
+    ui = request.app.state.ui
+    locale = ui.localization.resolve(",".join(request.headers.getlist("accept-language")))
     return request.app.state.templates.TemplateResponse(
         request=request,
         name=name,
+        headers={"Content-Language": locale.language, "Vary": "Accept-Language"},
         context={
             "settings": settings,
-            "ui": request.app.state.ui,
+            "ui": ui,
+            "locale": locale,
+            "tr": locale.translate,
             "panes": request.app.state.settings_panes,
             "setting_fields": request.app.state.settings_schema.model_json_schema()["properties"],
             **context,
