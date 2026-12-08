@@ -127,13 +127,13 @@ Do not claim planned features or untested platforms are verified. The project is
 pre-1.0; shared interfaces can evolve, but installed settings/data and documented
 extension contracts require deliberate compatibility handling.
 
-## Private repository workflow
+## Public repository workflow
 
-This repository remains private. Use branches and pull requests, verify CI for the
-PR revision, and merge through the repository workflow. Do not change repository
-visibility as part of publishing a branch or merging a pull request.
+This repository is public. Published branches, pull requests, and their discussions
+are publicly visible. Use branches and pull requests, verify CI for the PR revision,
+and merge through the repository workflow.
 
 Keep credentials, runtime data, and private derived-application details out of
-commits and test fixtures. Preserve license and third-party notices when sharing
-packages with authorized collaborators. Sensitive reports can use the maintainer
+commits, test fixtures, and pull requests. Preserve license and third-party notices
+when distributing packages. Sensitive reports can use the maintainer
 contact in [Code of Conduct](CODE_OF_CONDUCT.md#enforcement).
