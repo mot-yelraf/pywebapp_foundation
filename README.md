@@ -333,6 +333,8 @@ supply their application-specific metrics and data.
 [Localization and speech](docs/localization-and-speech.md) covers per-viewer
 language and regional formatting, application translation catalogs, and optional
 spoken output through browser voices or application-provided audio.
+[Announce](docs/announcements.md) adds optional daily announcements and
+time-gated event messages with a shared text feed and optional playback.
 
 ## Reusable application controls
 

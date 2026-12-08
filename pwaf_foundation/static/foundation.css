@@ -211,6 +211,22 @@ p{
 .card>p{
   color:var(--muted)
 }
+.announcements{
+  margin-block-start:22px;
+  overflow-wrap:anywhere
+}
+.announcements h2{
+  margin-block-start:0
+}
+#announcement-speech{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 12px
+}
+#announcement-speech-status{
+  flex-basis:100%
+}
 .overview-grid{
   display:grid;
   grid-template-columns:1.4fr 1fr;

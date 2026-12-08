@@ -13,7 +13,7 @@ package or platform runtime.
 
 | Dependency group | Source of dependency declarations | Purpose |
 | --- | --- | --- |
-| Runtime | `requirements.txt` | FastAPI, Uvicorn, Jinja2, Pydantic, and AnyIO |
+| Runtime | `requirements.txt` | FastAPI, Uvicorn, Jinja2, Pydantic, AnyIO, and Windows time zone data |
 | Optional desktop | `requirements-desktop.txt` | pywebview and its platform-dependent transitive dependencies |
 | Development and verification | `requirements-test.txt`, included by `requirements-dev.txt` | pytest, coverage, HTTP testing, Ruff, build tooling, and Playwright |
 | Build backend | `pyproject.toml` | setuptools |
@@ -24,6 +24,10 @@ When distributing an installed runtime or bundled application, record the packag
 actually included and retain their supplied license/copyright notices. Refer to
 installed distribution metadata and upstream package materials rather than assuming
 the foundation's license replaces dependency licenses.
+
+The Windows runtime installs [tzdata](https://pypi.org/project/tzdata/) for IANA
+time zone data. Preserve its [Apache-2.0 license and upstream notices](https://github.com/python/tzdata/blob/master/LICENSE)
+when redistributing the dependency.
 
 ## Platform runtimes and verification tools
 

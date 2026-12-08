@@ -13,6 +13,7 @@
   <script id="pwaf-locale" type="application/json">{{ locale.client_data | tojson }}</script>
   <script defer src="{{ url_for('foundation_static', path='foundation.js') }}"></script>
   {% if ui.speech_enabled %}<script defer src="{{ url_for('foundation_static', path='speech.js') }}"></script>{% endif %}
+  {% if request.app.state.announcer %}<script defer src="{{ url_for('foundation_static', path='announce.js') }}"></script>{% endif %}
   {% if ui.graph_enabled %}<script defer src="{{ url_for('foundation_static', path='graph.js') }}"></script>{% endif %}
 </head>
 <body>
@@ -30,7 +31,9 @@
   </aside>
   <div class="workspace">
     <header class="topbar"><span>{{ tr("YOUR TOOLS, CONNECTED.") }}</span><div class="toolbar-actions">{% if ui.graph_enabled %}<button id="open-graph" class="secondary toolbar-icon" aria-label="{{ tr('Graph') }}" title="{{ tr('Graph') }}" aria-haspopup="dialog" aria-controls="graph-dialog"><span class="graph-icon" aria-hidden="true"></span></button>{% endif %}<button id="open-settings" class="secondary toolbar-icon" aria-label="{{ tr('Settings') }}" title="{{ tr('Settings') }}" aria-haspopup="dialog" aria-controls="settings-dialog"><span class="gear-icon" aria-hidden="true"></span></button></div></header>
-    <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+    <main id="main" tabindex="-1">{% block content %}{% endblock %}
+      {% if request.app.state.announcer %}{% include 'announcements.html' %}{% endif %}
+    </main>
     <footer>{{ tr("Built on Python. Made for your application.") }}</footer>
   </div>
 </div>

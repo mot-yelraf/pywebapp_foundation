@@ -1,0 +1,15 @@
+<section class="card announcements" aria-labelledby="announcements-title">
+  <h2 id="announcements-title">{{ tr("Announcements") }}</h2>
+  <p id="announcements-status" role="status">{{ tr("Loading announcements…") }}</p>
+  <div role="log" aria-labelledby="announcements-title">
+    <ul id="announcements-list" hidden></ul>
+  </div>
+  {% if ui.speech_enabled %}
+  <div id="announcement-speech" hidden>
+    <label><input id="announce-automatically" type="checkbox" autocomplete="off"> {{ tr("Speak new announcements") }}</label>
+    <button type="button" class="secondary" id="read-announcement" disabled>{{ tr("Read latest") }}</button>
+    <button type="button" class="secondary" id="stop-announcement" disabled>{{ tr("Stop speech") }}</button>
+    <p id="announcement-speech-status" class="form-status" role="status" hidden></p>
+  </div>
+  {% endif %}
+</section>

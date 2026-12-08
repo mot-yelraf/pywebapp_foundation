@@ -224,9 +224,10 @@ def verify(origin: str, output_dir: Path | None) -> None:
             assert not errors, errors
             page.close()
             verify_localization_and_speech(browser, origin)
+            verify_announcements(browser, origin)
             print(
                 "Playwright passed: desktop/mobile, settings, focus, theme, "
-                "jobs, history, safe text, viewer locale, speech lifecycle."
+                "jobs, history, safe text, viewer locale, speech lifecycle, announcements."
             )
         finally:
             browser.close()
@@ -312,6 +313,62 @@ def verify_localization_and_speech(browser: Browser, origin: str) -> None:
     page.close()
 
 
+def verify_announcements(browser: Browser, origin: str) -> None:
+    """Check the mobile feed, keyboard opt-in, and ordered speech using mock voices."""
+    page = browser.new_page(viewport={"width": 320, "height": 700})
+    real_feed = page.request.get(origin + "/api/announcements")
+    assert real_feed.ok and real_feed.json() == []
+    page.add_init_script("""(() => {
+        window.spoken = [];
+        window.SpeechSynthesisUtterance = class extends EventTarget {
+            constructor(text) { super(); this.text = text; }
+        };
+        Object.defineProperty(window, 'speechSynthesis', {value: {
+            getVoices: () => [],
+            speak: utterance => {
+                window.spoken.push([utterance.text, utterance.lang]);
+                if (!window.holdSpeech) {
+                    queueMicrotask(() => utterance.dispatchEvent(new Event('end')));
+                }
+            },
+            cancel: () => { window.speechStopped = true; },
+        }});
+    })()""")
+    older = '<img src=x onerror="alert(1)">' + 'x' * 160
+    items = [{"id": 1, "message": older, "language": None}]
+    page.route("**/api/announcements", lambda route: route.fulfill(json=items))
+    page.goto(origin)
+    feed = page.get_by_role("log", name="Announcements")
+    expect(feed.get_by_role("listitem")).to_have_text([older])
+    assert feed.locator("img").count() == 0
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("spoken") == []
+
+    toggle = page.get_by_role("checkbox", name="Speak new announcements")
+    expect(toggle).not_to_be_checked()
+    toggle.focus()
+    page.keyboard.press("Space")
+    expect(toggle).to_be_checked()
+    items[:0] = [
+        {"id": 3, "message": "Rapport prêt", "language": "fr"},
+        {"id": 2, "message": "Job completed", "language": "en"},
+    ]
+    expect(feed.get_by_role("listitem")).to_have_text(
+        ["Rapport prêt", "Job completed", older], timeout=8000,
+    )
+    expect(toggle).to_be_focused()
+    page.wait_for_function("spoken.length === 2")
+    assert page.evaluate("spoken") == [["Job completed", "en"], ["Rapport prêt", "fr"]]
+
+    page.evaluate("window.holdSpeech = true")
+    page.get_by_role("button", name="Read latest").click()
+    page.wait_for_function("spoken.length === 3")
+    page.get_by_role("button", name="Stop speech").click()
+    expect(page.get_by_role("button", name="Stop speech")).to_be_disabled()
+    assert page.evaluate("speechStopped")
+    page.close()
+
+
 def main() -> None:
     """Start an isolated server, verify it, and stop it on every exit path."""
     parser = argparse.ArgumentParser()
@@ -339,6 +396,7 @@ from dataclasses import replace
 import uvicorn
 from app.app import create_app
 from app.example import example_options
+from pwaf_foundation.announce import AnnounceConfig
 from pwaf_foundation.config import RuntimeConfig
 from pwaf_foundation.localization import Localization, MessageCatalog
 config = RuntimeConfig.from_env()
@@ -352,7 +410,8 @@ options['ui'] = replace(
         'fr': MessageCatalog({'Overview': 'Vue d’ensemble', 'Hello {name}': 'Bonjour {name}'}),
     }),
 )
-uvicorn.run(create_app(config, **options), host=config.host, port=config.port,
+uvicorn.run(create_app(config, announce=AnnounceConfig('UTC'), **options),
+            host=config.host, port=config.port,
             log_level=config.log_level.lower(), proxy_headers=False)
 """],
                 env=env,
